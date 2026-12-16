@@ -1,0 +1,41 @@
+name: Build iOS app (unsigned)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '.github/workflows/**'
+      - 'docs/**'
+      - '**.md'
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build (no signing)
+        run: |
+          xcodebuild \
+            -project HorizonLauncher.xcodeproj \
+            -scheme HorizonLauncher \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          APP=$(find build -name 'HorizonLauncher.app' -type d | head -1)
+          echo "Found: $APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -r LECLauncher-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LECLauncher-unsigned-ipa
+          path: LECLauncher-unsigned.ipa
