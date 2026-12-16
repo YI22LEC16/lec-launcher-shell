@@ -165,9 +165,6 @@ struct PersistedState: Codable {
 // MARK: - 全局常量
 
 enum AppConfig {
-    /// 上游仓库与站点（来自 launcher/links.json）。
-    static let repoSlug = "horizon-rust/horizon"
-
     /// Microsoft 登录所需的 Azure 应用 Client ID。
     /// Microsoft 登录所需的 Azure 应用 Client ID，填到这里登录流程才能启用。
     /// 留空时账户区只显示说明，不提供离线账号。

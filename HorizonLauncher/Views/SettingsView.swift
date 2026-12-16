@@ -30,7 +30,7 @@ struct SettingsView: View {
                 }
                 Button("取消", role: .cancel) {}
             } message: {
-                Text("实例、世界记录、服务器列表、本地库、所选版本与设置都会被删除，并恢复为首次启动状态。此操作不可撤销。")
+                Text("实例、世界记录、服务器列表、本地库与设置都会被删除，并恢复为首次启动状态。此操作不可撤销。")
             }
         }
     }
@@ -151,22 +151,26 @@ struct SettingsView: View {
 
     private var updateSection: some View {
         Section {
-            Toggle("自动跟随最新 Nightly", isOn: $store.settings.autoUpdate)
-                .foregroundColor(LecPalette.ink)
-                .listRowBackground(LecPalette.card)
             HStack {
-                Text("当前选择版本")
+                Text("游戏版本")
                     .foregroundColor(LecPalette.ink)
                 Spacer()
-                Text(store.selectedVersionTag ?? "未选择")
+                Text("Minecraft 26.3")
                     .foregroundColor(LecPalette.muted)
-                    .lineLimit(1)
+            }
+            .listRowBackground(LecPalette.card)
+            HStack {
+                Text("引擎核心")
+                    .foregroundColor(LecPalette.ink)
+                Spacer()
+                Text("接入中")
+                    .foregroundColor(LecPalette.muted)
             }
             .listRowBackground(LecPalette.card)
         } header: {
             Text("版本")
         } footer: {
-            Text("开启后，你没手动挑版本时会自动用上最新 Nightly。")
+            Text("游戏和引擎都随 LEC启动器 一起走，不用单独下载桌面版。")
         }
     }
 

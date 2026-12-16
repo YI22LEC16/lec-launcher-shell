@@ -35,7 +35,6 @@ struct HomeView: View {
             }
             .background(LecPalette.background.ignoresSafeArea())
             .navigationBarHidden(true)
-            .task { await autoSelectLatestVersion() }
             .sheet(isPresented: $showingReadiness) {
                 ReadinessSheet()
                     .environmentObject(store)
@@ -141,18 +140,8 @@ struct HomeView: View {
     }
 
     private var continueDetail: String {
-        let version = store.effectiveVersionTag ?? "还没选版本"
         let worlds = store.selectedInstance?.worlds.count ?? 0
-        return "\(version) · \(worlds) 个世界 · 本地库 \(store.installedItems.count) 项"
-    }
-
-    /// 未选版本时自动跟随最新 Nightly。
-    private func autoSelectLatestVersion() async {
-        guard store.selectedVersionTag == nil, store.settings.autoUpdate else { return }
-        if let releases = try? await GitHubService.fetchReleases(),
-           let nightly = releases.first(where: { $0.channel == "Nightly" }) {
-            store.selectedVersionTag = nightly.tagName
-        }
+        return "Minecraft 26.3 · 引擎接入中 · \(worlds) 个世界 · 本地库 \(store.installedItems.count) 项"
     }
 
     // MARK: - 快捷入口
@@ -379,11 +368,10 @@ struct HomeView: View {
     }
 
     private func instanceDetail(_ instance: GameInstance) -> String {
-        let version = instance.pinnedVersionTag ?? store.selectedVersionTag ?? "未选版本"
         let played = instance.lastPlayedAt == nil
             ? "尚未游玩"
             : "上次 \(Format.relativeDate(instance.lastPlayedAt))"
-        return "\(version)\n\(instance.worlds.count) 个世界 · \(played)"
+        return "Minecraft 26.3\n\(instance.worlds.count) 个世界 · \(played)"
     }
 
     private func sectionHeader(title: String, actionTitle: String,
@@ -417,10 +405,9 @@ struct ReadinessSheet: View {
                              title: "游戏实例",
                              detail: store.selectedInstance.map { "已选择「\($0.name)」" }
                                 ?? "请先在首页新建一个实例")
-                    checkRow(done: store.effectiveVersionTag != nil,
+                    checkRow(done: true,
                              title: "游戏版本",
-                             detail: store.effectiveVersionTag.map { "已选择 \($0)" }
-                                ?? "去「版本」页挑一个版本")
+                             detail: "Minecraft: Java Edition 26.3，随引擎核心固定，不用自己挑。")
                     checkRow(done: false,
                              title: "Microsoft 账户",
                              detail: "还没登录。进游戏需要拥有 Minecraft: Java Edition 的 Microsoft 账户，登录入口在「我的」里准备中。")
@@ -435,7 +422,7 @@ struct ReadinessSheet: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("现在可以做的")
                                 .font(.headline)
-                            Text("挑版本、看更新日志、逛模组加入本地库、管自己的世界和实例、看服务器状态——这些现在就能用。")
+                            Text("看版本状态、逛模组加入本地库、管自己的世界和实例、看服务器状态——这些现在就能用。")
                                 .font(.subheadline)
                                 .foregroundColor(.secondary)
                         }
@@ -563,7 +550,6 @@ struct InstanceEditSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var colorHex = "#F97316"
-    @State private var pinnedTag = ""
 
     private let palette = ["#F97316", "#F59E0B", "#2DD4A8", "#38BDF8",
                            "#FB7185", "#A3E635", "#FBBF24", "#E879F9"]
@@ -598,14 +584,15 @@ struct InstanceEditSheet: View {
                     .padding(.vertical, 4)
                 }
                 Section {
-                    TextField("固定版本 tag（可选）", text: $pinnedTag)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                        .font(.callout.monospaced())
+                    HStack {
+                        Text("游戏版本")
+                        Spacer()
+                        Text("Minecraft 26.3").foregroundColor(.secondary)
+                    }
                 } header: {
                     Text("版本")
                 } footer: {
-                    Text("留空表示跟随你在「版本」页挑的版本；填写后这个实例就固定用这个版本，比如把旧世界留在它出生的版本上。")
+                    Text("游戏版本随引擎核心固定，不用自己挑。")
                 }
                 Section("统计") {
                     HStack {
@@ -634,8 +621,7 @@ struct InstanceEditSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存") {
-                        onConfirm(name, colorHex,
-                                  pinnedTag.isEmpty ? nil : pinnedTag)
+                        onConfirm(name, colorHex, nil)
                         dismiss()
                     }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -644,7 +630,6 @@ struct InstanceEditSheet: View {
             .onAppear {
                 name = instance.name
                 colorHex = instance.colorHex
-                pinnedTag = instance.pinnedVersionTag ?? ""
             }
         }
     }
