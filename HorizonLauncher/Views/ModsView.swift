@@ -14,7 +14,8 @@ struct ModsView: View {
     @State private var showingLibrary = false
     @StateObject private var importedStore = ImportedModsStore()
     @State private var showingImporter = false
-    @State private var importMessage: String?
+    @State private var showingImportAlert = false
+    @State private var importMessage = ""
 
     var body: some View {
         NavigationStack {
@@ -60,13 +61,10 @@ struct ModsView: View {
                           allowsMultipleSelection: true) { result in
                 handleImport(result)
             }
-            .alert("导入模组", isPresented: Binding(
-                get: { importMessage != nil },
-                set: { if !$0 { importMessage = nil } }
-            )) {
-                Button("好", role: .cancel) { importMessage = nil }
+            .alert("导入模组", isPresented: $showingImportAlert) {
+                Button("好", role: .cancel) {}
             } message: {
-                Text(importMessage ?? "")
+                Text(importMessage)
             }
             // 类型或关键词变化时防抖搜索。
             .task(id: searchKey) {
@@ -77,14 +75,20 @@ struct ModsView: View {
         }
     }
 
-    /// .hmod 没有系统注册类型，用扩展名声明；再加 .data 兜底，
-    /// 保证「文件」App 里能选到，选错格式时在导入时拦下。
+    /// 只用系统已注册的 .data / .zip：.hmod 没有在 Info.plist 里声明
+    /// UTImportedTypeDeclarations，UTType(filenameExtension:) 生成的动态类型
+    /// 会让文件选择器选了文件也点不动「打开」。未知扩展名都属于 .data，
+    /// 能正常选、正常关闭；是不是 .hmod/.zip 在导入时按扩展名校验。
     private static var importableTypes: [UTType] {
-        var types: [UTType] = [.zip, .data]
-        if let hmod = UTType(filenameExtension: "hmod") {
-            types.insert(hmod, at: 0)
+        [.data, .zip]
+    }
+
+    /// 等选择器完全收起再弹结果，避免弹窗被关闭动画吞掉。
+    private func showImportResult(_ message: String) {
+        importMessage = message
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            showingImportAlert = true
         }
-        return types
     }
 
     private var importCard: some View {
@@ -96,7 +100,7 @@ struct ModsView: View {
                 Text("导入模组")
                     .font(.system(.headline, design: .rounded))
                     .foregroundColor(LecPalette.ink)
-                Text("支持 .hmod / .zip 的 WASM 模组，同名会覆盖。导入后在下方开关启用，引擎接入后生效。")
+                Text("支持 .hmod / .zip 的 WASM 模组，同名会覆盖。也可以在「文件」App 里把模组放进 LEC启动器/Mods 文件夹。导入后在下方开关启用，引擎接入后生效。")
                     .font(.caption)
                     .foregroundColor(LecPalette.muted)
             }
@@ -173,19 +177,19 @@ struct ModsView: View {
                 }
             }
             if failures.isEmpty {
-                importMessage = "已导入 \(imported.joined(separator: "、"))，引擎接入后生效。"
+                showImportResult("已导入 \(imported.joined(separator: "、"))，引擎接入后生效。")
             } else if imported.isEmpty {
-                importMessage = failures.joined(separator: "\n")
+                showImportResult(failures.joined(separator: "\n"))
             } else {
-                importMessage = "已导入 \(imported.joined(separator: "、"))。\n没导入的：\n"
-                    + failures.joined(separator: "\n")
+                showImportResult("已导入 \(imported.joined(separator: "、"))。\n没导入的：\n"
+                    + failures.joined(separator: "\n"))
             }
         case .failure(let error):
             // 用户取消选择不算失败，不打扰。
             let nsError = error as NSError
             if !(nsError.domain == NSCocoaErrorDomain
                     && nsError.code == CocoaError.Code.userCancelled.rawValue) {
-                importMessage = error.localizedDescription
+                showImportResult(error.localizedDescription)
             }
         }
     }
@@ -401,6 +405,10 @@ final class ImportedModsStore: ObservableObject {
     }
 
     init() {
+        // 启动时就建好 Documents/Mods，配合文件共享，
+        // 用户能在「文件」App 里直接把 .hmod 放进 LEC启动器/Mods。
+        try? FileManager.default.createDirectory(
+            at: modsDirectory, withIntermediateDirectories: true)
         load()
     }
 
