@@ -97,7 +97,7 @@ struct ServersView: View {
                         }
                 }
             } footer: {
-                Text("状态由 api.mcsrvstat.us 查询。加入服务器要等游戏核心到位。")
+                Text("引擎接入后，点服务器就能直接进。")
             }
         }
         .scrollContentBackground(.hidden)
@@ -207,7 +207,7 @@ struct AddServerSheet: View {
                         .keyboardType(.URL)
                 }
                 Section {
-                    Text("地址会保存在本机列表中，并通过 api.mcsrvstat.us 查询在线状态。")
+                    Text("地址只保存在这台手机里，用来查在线状态。")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
